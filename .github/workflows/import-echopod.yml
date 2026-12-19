@@ -1,0 +1,91 @@
+name: Import pinned EchoPod baseline
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/import-echopod.yml"
+  workflow_dispatch:
+    inputs:
+      target_branch:
+        description: "EchoFusion branch to receive the upstream source"
+        required: true
+        default: "feature/upstream-baseline-import"
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out EchoFusion
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check out the existing import branch
+        env:
+          TARGET_BRANCH: ${{ github.event.inputs.target_branch || 'feature/upstream-baseline-import' }}
+        run: |
+          git fetch origin "${TARGET_BRANCH}"
+          git switch "${TARGET_BRANCH}"
+
+      - name: Fetch the pinned upstream source
+        run: |
+          git clone https://github.com/BasilSkyWalk/echopod.git /tmp/echopod
+          git -C /tmp/echopod checkout a2f48f041e36f9ddc79a0ab2150e5d896b38b142
+
+      - name: Import source while preserving EchoFusion project files
+        run: |
+          rsync -a /tmp/echopod/ ./ \
+            --exclude='.git/' \
+            --exclude='README.md' \
+            --exclude='LICENSE' \
+            --exclude='CONTRIBUTING.md' \
+            --exclude='ROADMAP.md' \
+            --exclude='docs/ROADMAP.md' \
+            --exclude='.github/workflows/'
+          cp /tmp/echopod/README.md UPSTREAM_README.md
+          cp /tmp/echopod/ROADMAP.md UPSTREAM_ROADMAP.md
+          cat > UPSTREAM_BASELINE.md <<'EOF'
+          # Upstream baseline
+
+          EchoFusion imports the EchoPod source from:
+
+          - Repository: https://github.com/BasilSkyWalk/echopod
+          - Pinned commit: a2f48f041e36f9ddc79a0ab2150e5d896b38b142
+          - License: GPL-3.0-or-later (see LICENSE)
+          - Original project documentation: UPSTREAM_README.md and UPSTREAM_ROADMAP.md
+
+          EchoFusion-specific project documentation remains in README.md, CONTRIBUTING.md
+          and docs/ROADMAP.md. Upstream workflow files are intentionally not copied.
+          Third-party license notices and source assets are retained from upstream.
+
+          This import is a source baseline only. It does not certify a simulator build,
+          a device firmware image, or safe installation on physical hardware.
+          EOF
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("README.md")
+          s = p.read_text(encoding="utf-8")
+          s = s.replace(
+              "The EchoPod source tree has not yet been imported. Do not build or flash firmware from this repository until the source import and baseline validation are complete.",
+              "The EchoPod source tree has been imported at the pinned revision documented in UPSTREAM_BASELINE.md. The simulator build and test baseline still needs validation. Do not flash firmware from this repository."
+          )
+          p.write_text(s, encoding="utf-8")
+          PY
+
+      - name: Commit and push the import branch
+        env:
+          TARGET_BRANCH: ${{ github.event.inputs.target_branch || 'feature/upstream-baseline-import' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No source changes to import."
+            exit 0
+          fi
+          git commit -m "chore: import pinned EchoPod upstream baseline"
+          git push origin "HEAD:${TARGET_BRANCH}"
