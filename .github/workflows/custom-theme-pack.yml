@@ -1,0 +1,51 @@
+name: Build custom theme pack
+
+on:
+  push:
+    branches: [feature/custom-theme-expansion]
+    paths:
+      - "custom-themes/**"
+      - "tools/theme_pack.py"
+      - "tools/scene_compile.py"
+      - "src/ui/include/ui/theme_*.def"
+      - ".github/workflows/custom-theme-pack.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out EchoFusion
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Compile theme packages
+        run: |
+          python tools/theme_pack.py \
+            --themes custom-themes \
+            --definitions src/ui/include/ui \
+            --output build/custom-themes
+
+      - name: Remove the base-only theme
+        run: rm -f build/custom-themes/dark.echotheme
+
+      - name: Create ZIP archive
+        run: |
+          cd build/custom-themes
+          zip -9 ../../echofusion-custom-themes.zip *.echotheme
+          cd ../..
+
+      - name: Upload compiled themes
+        uses: actions/upload-artifact@v4
+        with:
+          name: echofusion-custom-themes
+          path: echofusion-custom-themes.zip
+          if-no-files-found: error
+          retention-days: 30
