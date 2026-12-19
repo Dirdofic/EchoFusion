@@ -33,7 +33,7 @@ The 512 MB model is outside the initial project scope.
 
 The initial codebase is intended to be based on [BasilSkyWalk/EchoPod](https://github.com/BasilSkyWalk/echopod), licensed GPL-3.0-or-later. See the upstream repository for its complete source, license, build instructions, hardware documentation and known issues.
 
-**Important:** this repository currently contains project documentation only. The EchoPod source tree has not yet been imported. Do not build or flash firmware from this repository until the source import and baseline validation are complete.
+**Important:** this repository currently contains project documentation only. The EchoPod source tree has been imported at the pinned revision documented in UPSTREAM_BASELINE.md. The simulator build and test baseline still needs validation. Do not flash firmware from this repository.
 
 ## Planned milestones
 
